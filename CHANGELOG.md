@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.1
+
+### Security
+
+- The certificate of `domain_name` is ECDSA P-256 (`EC_prime256v1`) instead of RSA 2048: the next apply makes a new one and moves CloudFront to it.
+- The security policy of a custom domain is `TLSv1.2_2025` instead of `TLSv1.2_2021`: it drops the SHA-224 signature schemes and the CHACHA20 ciphers, and keeps TLS 1.3 with its post-quantum key exchange.
+
 ## v0.6.0
 
 ### Added

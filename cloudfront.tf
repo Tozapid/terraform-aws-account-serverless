@@ -82,7 +82,7 @@ resource "aws_cloudfront_distribution" "web" {
   #checkov:skip=CKV_AWS_310:One S3 origin and one API origin are enough.
   #checkov:skip=CKV_AWS_86:The access logs are standard logging v2 (access-logs.tf); the legacy logging block needs a bucket ACL.
   #checkov:skip=CKV_AWS_305:Geo restriction is not required for this private app.
-  #checkov:skip=CKV_AWS_174:The demo has no domain of its own; CloudFront's certificate there allows TLSv1, a custom domain gets TLSv1.2_2021.
+  #checkov:skip=CKV_AWS_174:The demo has no domain of its own; CloudFront's certificate there allows TLSv1, a custom domain gets TLSv1.2_2025.
   provider            = aws.global
   enabled             = true
   is_ipv6_enabled     = true
@@ -148,6 +148,6 @@ resource "aws_cloudfront_distribution" "web" {
     acm_certificate_arn            = local.custom_domain ? aws_acm_certificate_validation.web[0].certificate_arn : null
     cloudfront_default_certificate = !local.custom_domain
     ssl_support_method             = local.custom_domain ? "sni-only" : null
-    minimum_protocol_version       = local.custom_domain ? "TLSv1.2_2021" : "TLSv1"
+    minimum_protocol_version       = local.custom_domain ? "TLSv1.2_2025" : "TLSv1"
   }
 }
