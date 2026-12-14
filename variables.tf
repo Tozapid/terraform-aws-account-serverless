@@ -180,3 +180,9 @@ variable "releases_repository" {
   default     = "Tozapid/terraform-aws-account-serverless"
   description = "GitHub repository (owner/name) whose releases the settings compare the version of the site with. Empty turns the check off."
 }
+
+variable "site_backup" {
+  type        = bool
+  default     = false
+  description = "Backups of the whole site to a bucket of the module, <name>-backups-<account>: the table, the users, the files and the SSM parameters under /<name>/ (site-backup.tf). How often, when and how long to keep them, the administrators set on the page (Settings → Backups). For production; the demo shows the settings turned off."
+}
