@@ -55,7 +55,7 @@ flowchart LR
   LOGS -->|log file| EB
   ALOGS -->|log file| EB
   EB --> L
-  EB2[EventBridge, daily] --> L
+  EB2[EventBridge Scheduler, daily] --> L
   L <--> DB[(DynamoDB)]
   L --> BUD[Budgets API]
   L -->|SendEmail| SES[SES]
@@ -138,7 +138,7 @@ module "account" {
 | `demo` | `false` | Public demo: the made-up account of `seed/seed.json` instead of this one, the sign-in published and filled in, no password change or two-factor authentication, read-only administration, no mails |
 | `reset_delay_hours` | `0` | Hours after the first change that the demo is reset (`6` there); `0`: no reset |
 | `access_logs_bucket` | `""` | Bucket of the access logs of the page itself (see [Access logs](#access-logs)) |
-| `digest_schedule`, `cost_tag`, `spike_factor`, `spike_min_usd`, `allowed_regions`, `event_days`, `savings_min_usd`, `releases_repository` | see `variables.tf` | The digest, the rules and the releases Settings → Version compares with |
+| `digest_schedule`, `digest_schedule_timezone`, `cost_tag`, `spike_factor`, `spike_min_usd`, `allowed_regions`, `event_days`, `savings_min_usd`, `releases_repository` | see `variables.tf` | The digest, the rules and the releases Settings → Version compares with |
 
 The zips of the functions are built at plan time in `.build/` of the root module, not of the module: a CI that carries what a plan makes to its apply leaves `.terraform/`, where a module fetched from git lives, behind.
 
@@ -175,7 +175,7 @@ Optional, with a domain. IAM Identity Center makes SAML applications in the cons
 ### What you need
 
 1. An S3 bucket for Terraform state (the S3 backend with the native lockfile, Terraform 1.10+).
-2. The GitHub OIDC provider in the AWS account and a role for this repository that trusts only jobs of the GitHub environment `demo`. Its permissions: everything named with the `name` prefix (`s3:*` on `arn:aws:s3:::account-serverless-*`, the table, functions, roles with `iam:PassRole`, log groups, SSM parameters, EventBridge rules), API Gateway, Cognito and CloudFront (their ids are generated), log delivery for API access logs, and the state objects under the state key prefix. The demo needs no SES, ACM, Route 53, Budgets or access to the buckets of the account; production adds them.
+2. The GitHub OIDC provider in the AWS account and a role for this repository that trusts only jobs of the GitHub environment `demo`. Its permissions: everything named with the `name` prefix (`s3:*` on `arn:aws:s3:::account-serverless-*`, the table, functions, roles with `iam:PassRole`, log groups, SSM parameters, EventBridge rules, EventBridge Scheduler schedules and schedule groups), API Gateway, Cognito and CloudFront (their ids are generated), log delivery for API access logs, and the state objects under the state key prefix. The demo needs no SES, ACM, Route 53, Budgets or access to the buckets of the account; production adds them.
 3. In the GitHub repository: the environment `demo`, and the variables `AWS_ROLE_ARN` (the role) and `TF_STATE_BUCKET` (the state bucket). There are no secrets. Optionally `ACCESS_LOGS_BUCKET`: the CI passes it as `access_logs_bucket`, and the CloudFront access logs of the site go there (see [Access logs](#access-logs)); the role then also needs log delivery in `us-east-1` (`logs:PutDeliverySource`, `PutDeliveryDestination`, `CreateDelivery` and their `Get`/`Delete`/`Describe` on names with the prefix) and `s3:GetBucketPolicy` on that bucket.
 
 ### GitHub Actions

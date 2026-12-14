@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.0
+
+### Changed
+
+- The daily job runs on a schedule of EventBridge Scheduler (`schedules.tf`: the group `<name>`, the role `<name>-scheduler`) instead of a scheduled EventBridge rule, which AWS now calls legacy. The next apply deletes the rule `<name>-daily` and makes a schedule of the same name. The rules that match the new files in the buckets stay EventBridge rules. A deploy role needs `scheduler:*Schedule*` on `schedule/<name>*` and `schedule-group/<name>*` (see README).
+
+### Added
+
+- `digest_schedule_timezone`: the time zone of `digest_schedule`, such as `Europe/Berlin`, so that the digest keeps its hour across daylight saving time. `UTC` by default, as before.
+
 ## v0.6.1
 
 ### Security
