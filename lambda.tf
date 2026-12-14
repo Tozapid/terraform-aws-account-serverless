@@ -150,12 +150,6 @@ resource "aws_cloudwatch_event_rule" "logs" {
   })
 }
 
-resource "aws_cloudwatch_event_rule" "daily" {
-  name                = "${local.name}-daily"
-  description         = "Budgets, cost spikes and the daily digest of ${local.name}."
-  schedule_expression = var.digest_schedule
-}
-
 resource "aws_cloudwatch_event_target" "report" {
   count = local.costs ? 1 : 0
 
@@ -177,15 +171,8 @@ resource "aws_cloudwatch_event_target" "logs" {
   arn  = aws_lambda_function.app.arn
 }
 
-resource "aws_cloudwatch_event_target" "daily" {
-  rule  = aws_cloudwatch_event_rule.daily.name
-  arn   = aws_lambda_function.app.arn
-  input = jsonencode({ action = "daily" })
-}
-
 resource "aws_lambda_permission" "events" {
   for_each = merge(
-    { daily = aws_cloudwatch_event_rule.daily.arn },
     local.costs ? { report = aws_cloudwatch_event_rule.report[0].arn } : {},
     local.trail ? { trail = aws_cloudwatch_event_rule.trail[0].arn } : {},
     local.traffic ? { logs = aws_cloudwatch_event_rule.logs[0].arn } : {},

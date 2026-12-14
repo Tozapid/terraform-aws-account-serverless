@@ -70,7 +70,13 @@ variable "totp_issuer" {
 variable "digest_schedule" {
   type        = string
   default     = "cron(0 6 * * ? *)"
-  description = "When the daily job runs (EventBridge, UTC): it reads the budgets, looks for cost spikes and mails the digest of the day before."
+  description = "When the daily job runs: it reads the budgets, looks for cost spikes and mails the digest of the day before. An EventBridge Scheduler expression, in digest_schedule_timezone."
+}
+
+variable "digest_schedule_timezone" {
+  type        = string
+  default     = "UTC"
+  description = "Time zone of digest_schedule, such as Europe/Berlin: the digest keeps its hour across daylight saving time."
 }
 
 variable "cost_tag" {
