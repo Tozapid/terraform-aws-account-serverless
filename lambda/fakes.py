@@ -227,7 +227,7 @@ class FakeCognito:
     def admin_add_user_to_group(self, UserPoolId, Username, GroupName):
         self.groups[GroupName].add(Username)
 
-    # What the reset does to the demo user.
+    # What an administrator does to a user.
     def admin_enable_user(self, UserPoolId, Username):
         self.users[Username]["Enabled"] = True
 

@@ -16,11 +16,7 @@ Everything is Terraform and AWS managed services: no servers, nothing running be
 
 **<https://d7yfghm28t7n6.cloudfront.net>**
 
-Sign in with `demo@example.com` / `Demo-Password-1` (the fields are filled in for you).
-
-The demo shows a **made-up account**, `123456789012`, and reads nothing of the AWS account it runs in: three months of costs of a small web shop (a website, an orders API, a build server, a little AI assistant new this month) with a spike two days ago and two budgets, and thirty days of CloudTrail — Terraform from GitHub Actions, two people signing in through IAM Identity Center, a CI user, a Lambda function and AWS services — with the incidents of [`seed/seed.json`](seed/seed.json): the root user signing in, CloudTrail stopped for a few minutes, a contractor's user made, a security group opened on port 22, failed sign-ins and a sign-in without MFA from a new address, an instance in an unexpected region, a bucket made public, a burst of denied calls, and two CloudTrail Insights; five recommendations of Cost Optimization Hub; and fourteen days of traffic of two sites and an S3 bucket. The costs, the counters, the events and the findings are made by the same code that reads a real account: the reset writes lines of a cost report and CloudTrail records, rows of the export of the recommendations and requests of the access logs, and hands them to it.
-
-Everything a visitor may do works: the filters, the charts, the events and their requests, the findings, acknowledging them, the rules in the settings, the language and the mails a user wants. The demo user is an administrator, so the users are there to look at; changing them is not, and "Refresh" and "Load from S3" are off, as there is no account to read. Six hours after the first change of a visitor the reset puts back the rules, the mails and the acknowledged findings, deletes any other user and adds the CloudTrail records and the requests up to that hour; the first reset of a new day (UTC) makes the account again, dated back from that day. A demo nobody changes is not reset, so its days stay where the last reset left them. Changing the password and two-factor authentication are hidden in the demo, so no visitor can lock the others out.
+The demo is **static files**: the real page of [`web/`](web) with no server behind it, so nothing has to wake up and no sign-in is asked. It shows a **made-up account**, `123456789012`: three months of costs of a small web shop (a website, an orders API, a build server, a little AI assistant new this month) with a spike two days ago and two budgets; thirty days of CloudTrail — Terraform from GitHub Actions, two people signing in through IAM Identity Center, a CI user, a Lambda function and AWS services — with the incidents of [`seed/seed.json`](seed/seed.json): the root user signing in, CloudTrail stopped for a few minutes, a contractor's user made, a security group opened on port 22, failed sign-ins and a sign-in without MFA from a new address, an instance in an unexpected region, a bucket made public, a burst of denied calls, and two CloudTrail Insights; five recommendations of Cost Optimization Hub; and fourteen days of traffic of two sites and an S3 bucket. [`demo/web/account.js`](demo/web/account.js) makes the lines of the reports and of the logs in your browser, dated back from your first visit, and [`demo/web/api.js`](demo/web/api.js) sums and checks them by the rules of the Lambda. Use the filters, the charts, the events and their requests, acknowledge findings, change the rules, the mails you want and the language. New rules in the settings are kept, but the findings already there stay, as on a real site. What you change stays in your browser; **Start over** at the bottom of the page brings the examples back. Every section of the settings is there to look at and click through: the password, two-factor authentication and the backups, the accounts of other users, the sign-in through AWS SSO, "Refresh" and "Load from S3" answer "Not available in the demo" to a change.
 
 ## Features
 
@@ -59,7 +55,6 @@ flowchart LR
   L <--> DB[(DynamoDB)]
   L --> BUD[Budgets API]
   L -->|SendEmail| SES[SES]
-  EB3[EventBridge, demo only] --> R[Lambda: reset]
 ```
 
 | Part | Service |
@@ -74,9 +69,8 @@ flowchart LR
 | Traffic | the access logs bucket (`logs_bucket`) |
 | Data of the page | DynamoDB on demand, one table |
 | Mails | SES from `sender_address` (production) |
-| Demo | Lambda `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes |
 
-The page reads the table only, never S3 or the AWS APIs: everything it shows is what the reports, the logs and the daily job left there. That is what lets the demo fill the table with a made-up account.
+The page reads the table only, never S3 or the AWS APIs: everything it shows is what the reports, the logs and the daily job left there.
 
 ### Costs
 
@@ -135,8 +129,7 @@ module "account" {
 | `ses_identity` | `true` | The module makes `domain_name` the SES identity (`ses.tf`); `false` when the caller manages it |
 | `totp_issuer` | `AWS account` | Name of the site in an authenticator app |
 | `sso_metadata_url`, `sso_domain_name`, `sso_admin_groups` | `""`, `""`, `[]` | Sign-in through AWS SSO (see below) |
-| `demo` | `false` | Public demo: the made-up account of `seed/seed.json` instead of this one, the sign-in published and filled in, no password change or two-factor authentication, read-only administration, no mails |
-| `reset_delay_hours` | `0` | Hours after the first change that the demo is reset (`6` there); `0`: no reset |
+| `demo` | `false` | Public demo: nothing of this account is read, the sign-in published and filled in, no password change or two-factor authentication, read-only administration, no mails |
 | `access_logs_bucket` | `""` | Bucket of the access logs of the page itself (see [Access logs](#access-logs)) |
 | `site_backup` | `false` | Backups of the whole site to `<name>-backups-<account>` (see [Backups](#backups)) |
 | `digest_schedule`, `digest_schedule_timezone`, `cost_tag`, `spike_factor`, `spike_min_usd`, `allowed_regions`, `event_days`, `savings_min_usd`, `releases_repository` | see `variables.tf` | The digest, the rules and the releases Settings → Version compares with |
@@ -169,7 +162,11 @@ Optional, with a domain. IAM Identity Center makes SAML applications in the cons
 
 ### The demo
 
-[`demo/`](demo) is the root module of the public demo: the module from `../` with `demo = true`, the published sign-in, the reset and no domain, so it answers at its CloudFront address and touches no DNS; nothing of the account is read (no report, no log, no budget, and no permission for them), there is no SES identity and no mail; point-in-time recovery is off, and the page bucket goes with its content on `terraform destroy`.
+[`demo/`](demo) is the root module of the public demo, and it does **not** deploy the module: only a private bucket and a CloudFront distribution (`demo/site.tf`) at its CloudFront address. It serves `web/` as it is, with two changes: `index.html` loads `demo/web/kit.js` and `demo/web/api.js` in place of the Cognito library, and `config.js` carries the examples. `kit.js`, the same in every `*-serverless` module, stands in for the sign-in, answers `/api` and keeps the changes in the browser; `api.js` holds the rules of this API. **A change of the API that the page relies on goes into `demo/web/api.js` too.** No Lambda, API Gateway, Cognito or DynamoDB.
+
+The demo used to be the module itself. `demo/moved.tf` keeps its bucket and distribution, and so its address; the rest is destroyed. The CI refuses a plan that destroys a data bucket, the table or the user pool, so the first apply after this change is done by hand ([From a workstation](#from-a-workstation)).
+
+The module keeps the input `demo` for anyone who wants a public demo with a server; nothing resets its data.
 
 ## Deploy
 
@@ -183,7 +180,7 @@ Optional, with a domain. IAM Identity Center makes SAML applications in the cons
 
 [`.github/workflows/terraform.yml`](.github/workflows/terraform.yml) only calls the shared workflow of [Tozapid/demo-ci-cd-skeleton](https://github.com/Tozapid/demo-ci-cd-skeleton), with `working_directory: demo`:
 
-- every push and pull request: `terraform fmt` and `terraform validate` of `demo/`, and with it of the module; the Lambda tests; the page's syntax check;
+- every push and pull request: `terraform fmt` and `terraform validate` of `demo/` and, through `tests/module/`, of the module; the Lambda tests; the page's syntax check;
 - pull requests from this repository: `terraform plan` in the environment `demo`;
 - a preview of a pull request, by hand: Run workflow with `preview` = its number deploys its last push once more as `account-serverless-pr<number>`, with its own state, and comments the address on it; it is destroyed when the pull request is merged or closed, by hand (`destroy`), or by the daily sweep, which also takes those not deployed for a week;
 - a push to `main` or a manual run: plan and apply in the environment `demo`. The job stops if the plan would destroy or replace a bucket, the table or the user pool;
@@ -232,7 +229,7 @@ The page and the API are one: `/api/*` with the Cognito token of the user.
 
 ## Backups
 
-With `site_backup = true` (production; the demo shows the section turned off) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
+With `site_backup = true` (production; the demo shows the section with made-up backups) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
 
 - the DynamoDB table, every item as DynamoDB JSON;
 - the Cognito users with their attributes, groups and two-factor state, and the groups (Cognito gives no passwords and no authenticator secrets);
@@ -276,19 +273,19 @@ cd lambda && python3 -m unittest discover -v -p '*_test.py'
 for f in web/*.js; do node --check "$f"; done
 ```
 
-The tests use no network: DynamoDB, S3, SES, Cognito, Budgets, Lambda, Identity Center and SSM are faked (`lambda/fakes.py`). The reset is tested through the API: the made-up account has to give every finding its incidents are meant for, through the code that reads a real one.
+The tests use no network: DynamoDB, S3, SES, Cognito, Budgets, Lambda, Identity Center and SSM are faked (`lambda/fakes.py`). The incidents of the made-up account of the demo (`seed/seed.json`) have to break the rules they are meant for.
 
 ## Cost
 
 | Service | Test environment (demo) | Production, a small account* |
 | --- | --- | --- |
-| Lambda, EventBridge, API Gateway, Cognito, CloudFront | free allowances | free allowances |
-| DynamoDB on demand, S3, CloudWatch Logs | a few cents | a few cents |
+| Lambda, EventBridge, API Gateway, Cognito, CloudFront | — | free allowances |
+| DynamoDB on demand, S3, CloudWatch Logs | — | a few cents |
 | Budgets API, Data Exports, Cost Optimization Hub | — | free |
 | CloudFront standard logs (v2) to S3 | free | free delivery |
 | CloudTrail Insights | — | $0.35 per 100,000 events analysed, a few cents |
 | SES | — | $0.10 per 1,000 messages |
-| **Total** | **cents a month** | **under $1 a month** |
+| **Total** | **under $0.01 a month** | **under $1 a month** |
 
 \* A few hundred CloudTrail log files a day and a handful of users. The trail itself (the first copy of the management events is free) and S3 storage of the logs and reports are the account's. A WAF web ACL is left out on purpose: it alone would cost about $5–6 a month. Prices change; check the AWS pricing pages for your region.
 
@@ -308,9 +305,10 @@ The tests use no network: DynamoDB, S3, SES, Cognito, Budgets, Lambda, Identity 
 | `dynamodb.tf`, `s3.tf` | The table, the page bucket |
 | `cloudfront.tf`, `dns.tf`, `frontend.tf`, `web/` | The distribution, the domain, the page, its charts (`charts.js`) and translations (`i18n.js`) |
 | `ses.tf` | The SES identity of `domain_name` (production with `sender_address`) |
-| `reset.tf`, `lambda/reset.py`, `seed/seed.json` | The made-up account of the demo |
+| `seed/seed.json` | The examples of the static demo |
 | `main.tf`, `terraform.tf`, `variables.tf`, `outputs.tf` | The module: its providers (`aws`, `aws.global`), inputs and outputs |
-| `demo/` | The public demo, a call of the module, and the moves of its state |
+| `demo/` | The public demo: static files, with `demo/web/` in place of the API |
+| `tests/module/` | A call of the module for `terraform validate` in the CI |
 | `examples/production/` | A starting point for production |
 
 ## Limitations

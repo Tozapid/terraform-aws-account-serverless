@@ -5,7 +5,7 @@ resource "aws_cloudwatch_log_group" "lambda" {
   retention_in_days = 30
 }
 
-# The code without the tests and the reset. Git ignores .build/.
+# The code without the tests. Git ignores .build/.
 data "archive_file" "app" {
   type = "zip"
   dynamic "source" {
@@ -45,11 +45,6 @@ resource "aws_lambda_function" "app" {
   environment {
     variables = {
       PYTHON_LAZY_IMPORTS = local.python_lazy_imports
-      # The demo only: what arm_reset needs to start the timer of the reset.
-      RESET_SCHEDULE_NAME = local.reset ? local.reset_schedule_name : ""
-      RESET_DELAY_HOURS   = tostring(var.reset_delay_hours)
-      RESET_FUNCTION_ARN  = local.reset ? local.reset_function_arn : ""
-      RESET_ROLE_ARN      = local.reset ? local.reset_scheduler_role_arn : ""
       TABLE_NAME          = aws_dynamodb_table.main.name
       SITE_URL            = local.site_url
       USER_POOL_ID        = aws_cognito_user_pool.main.id

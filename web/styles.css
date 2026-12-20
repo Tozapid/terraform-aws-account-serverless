@@ -713,6 +713,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* Settings: the password and two-factor authentication share a tab. */
 .settings-group + .settings-group { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.settings-group > div { display: grid; gap: 12px; }
 .settings-group h3 { margin: 0 0 12px; font-size: 16px; }
 
 /* A chart whose columns pick a period: a drag draws a band over the days,

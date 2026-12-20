@@ -20,8 +20,8 @@ of one month or several, as a month is summed, of what a filter keeps.
 
 Budgets are not in the report: the daily job reads them through the Budgets
 API (DescribeBudgets, free) and keeps them in pk = BUDGETS, sk = SNAPSHOT.
-The page reads both from the table only; the demo has budgets of its own
-(BUDGETS=false, reset.py).
+The page reads both from the table only; a demo reads none
+(BUDGETS=false).
 
 The daily job then looks for:
 - budget_exceeded, budget_forecast: a monthly budget whose actual or

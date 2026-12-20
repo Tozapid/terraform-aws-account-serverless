@@ -3,6 +3,7 @@ import json
 import os
 import unittest
 from datetime import timedelta
+from pathlib import Path
 
 import app
 import backfill
@@ -732,60 +733,43 @@ class TrafficTest(Base):
         self.assertIsNone(summary(start="2026-10-14", end="2026-10-15")["counts"])
 
 
-class ArmResetTest(unittest.TestCase):
-    """The first change of the demo schedules its reset once."""
+class SeedTest(Base):
+    """The made-up account of the static demo (seed/seed.json), which the
+    browser keeps: the rules find in it what its incidents are meant for."""
 
     def setUp(self):
-        self.calls = []
-        test = self
+        super().setUp()
+        self.seed = json.loads((Path(__file__).parent.parent / "seed" / "seed.json").read_text(encoding="utf-8"))
 
-        class Scheduler:
-            def create_schedule(self, **kwargs):
-                test.calls.append(kwargs)
-                if len(test.calls) > 1:
-                    error = Exception("exists")
-                    error.response = {"Error": {"Code": "ConflictException"}}
-                    raise error
+    def who(self, name):
+        spec = self.seed["trail"]["principals"][name]["identity"]
+        if spec["type"] == "IAMUser":
+            return {"type": "IAMUser", "userName": spec["user"]}
+        if spec["type"] == "AssumedRole":
+            return {"type": "AssumedRole", "arn": f"arn:aws:sts::1:assumed-role/{spec['role']}/{spec['session']}",
+                    "sessionContext": {"sessionIssuer": {"userName": spec["role"]}}}
+        return {"type": spec["type"]}
 
-        self.env = mock.patch.dict(os.environ, {
-            "RESET_SCHEDULE_NAME": "demo-reset", "RESET_DELAY_HOURS": "6",
-            "RESET_FUNCTION_ARN": "arn:aws:lambda:eu-central-1:1:function:demo-reset",
-            "RESET_ROLE_ARN": "arn:aws:iam::1:role/demo-reset-scheduler",
-        })
-        self.env.start()
-        app._scheduler = Scheduler()
-        app._reset_armed_until = 0.0
+    def test_the_incidents_break_the_rules(self):
+        found = set()
+        for incident in self.seed["trail"]["incidents"]:
+            self.assertGreater(self.seed["trail"]["days"], incident["days_ago"])
+            for call in incident["calls"]:
+                item = record(call["name"], call["source"], self.who(incident["principal"]), readOnly=not call.get("write", False),
+                              awsRegion=call.get("region", "eu-central-1"), requestParameters=call.get("params"), errorCode=call.get("error"),
+                              responseElements={"ConsoleLogin": call.get("result")}, additionalEventData={"MFAUsed": call.get("mfa")})
+                found.update(rules.check(item, ["eu-central-1", "us-east-1"]))
+        self.assertEqual(found, {"root_activity", "trail_tampering", "iam_credentials", "iam_change", "open_port", "public_access",
+                                 "unusual_region", "account_change", "console_login_failed", "console_login_no_mfa"})
+        self.assertLessEqual(set(self.seed["trail"]["acknowledged"]), set(rules.RULES))
 
-    def tearDown(self):
-        self.env.stop()
-        app._scheduler = None
-        app._reset_armed_until = 0.0
+    def test_the_recommendations_are_rows_of_the_export(self):
+        items = [recommendations.recommendation(row) for row in self.seed["recommendations"]["rows"]]
+        self.assertTrue(all(item["id"] and item["savings"] > 0 for item in items))
 
-    def test_reads_and_errors_start_nothing(self):
-        app.arm_reset("GET", 200)
-        app.arm_reset("POST", 400)
-        self.assertEqual(self.calls, [])
-
-    def test_first_change_schedules_once(self):
-        app.arm_reset("POST", 200)
-        app.arm_reset("PUT", 200)
-        self.assertEqual(len(self.calls), 1)
-        call = self.calls[0]
-        self.assertEqual(call["Name"], "demo-reset")
-        self.assertTrue(call["ScheduleExpression"].startswith("at(20"))
-        self.assertEqual(call["ActionAfterCompletion"], "DELETE")
-        self.assertEqual(call["Target"]["Arn"], "arn:aws:lambda:eu-central-1:1:function:demo-reset")
-
-    def test_a_waiting_reset_is_left_alone(self):
-        self.calls.append({})  # a reset is waiting already: the next call conflicts
-        app.arm_reset("DELETE", 204)
-        app.arm_reset("POST", 200)
-        self.assertEqual(len(self.calls), 2)  # one try, then ten minutes of quiet
-
-    def test_off_without_a_reset(self):
-        with mock.patch.dict(os.environ, {"RESET_SCHEDULE_NAME": ""}):
-            app.arm_reset("POST", 200)
-        self.assertEqual(self.calls, [])
+    def test_the_traffic_has_the_names_of_the_logs(self):
+        for source in self.seed["traffic"]["sources"]:
+            self.assertTrue(traffic.SOURCE_RE.fullmatch(source["source"]))
 
 
 if __name__ == "__main__":

@@ -2,15 +2,5 @@
 # preview.
 output "site_url" {
   description = "Address of the page."
-  value       = module.account.site_url
-}
-
-output "cloudfront_url" {
-  description = "CloudFront address of the page."
-  value       = module.account.cloudfront_url
-}
-
-output "admin_username" {
-  description = "Email of the demo user."
-  value       = module.account.admin_username
+  value       = "https://${aws_cloudfront_distribution.web.domain_name}"
 }

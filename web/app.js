@@ -152,6 +152,8 @@
       if (key === "class") node.className = value;
       else if (key.startsWith("on") && typeof value === "function") node.addEventListener(key.slice(2), value);
       else if (key === "value") node.value = value;
+      // The Content-Security-Policy refuses a style attribute, not this.
+      else if (key === "style") node.style.cssText = value;
       else node.setAttribute(key, value === true ? "" : value);
     });
     [].concat(children || []).forEach((child) => {
@@ -348,10 +350,7 @@
     loginCard([
       el("img", { class: "login-mark", src: "/favicon.svg", alt: "" }),
       el("h1", {}, t("brand")),
-      demo.email ? el("p", { class: "demo-note" }, [
-        t("demo.signIn", { email: demo.email, password: demo.password }),
-        demo.reset ? " " + t("demo.reset", { hours: demo.reset }) : "",
-      ]) : null,
+      demo.email ? el("p", { class: "demo-note" }, t("demo.signIn", { email: demo.email, password: demo.password })) : null,
       config.ssoProvider ? el("button", { type: "button", class: "primary", onclick: startSso }, t("login.sso")) : null,
       config.ssoProvider ? el("p", { class: "login-or" }, t("login.or")) : null,
       el("label", {}, [t("login.email"), email]),
@@ -397,6 +396,10 @@
   }
 
   async function startSso() {
+    if (config.demo && config.demo.static) {
+      showLogin(t("api.demo_readonly"));
+      return;
+    }
     const verifier = randomText();
     const stateValue = randomText();
     const challenge = base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
@@ -1880,15 +1883,18 @@
 
   async function showAccount(section) {
     const sso = await viaSso();
-    // Visitors of the demo share one account: none may change its password or
-    // turn on two-factor authentication for the others.
+    // Visitors of a demo with a server share one account: none may change its
+    // password or lock it behind their own authenticator app. The static demo
+    // shows every section; its answers refuse what it cannot do.
+    const shared = config.demo && !config.demo.static;
     // The password and two-factor authentication share one tab.
-    const sections = sso ? [["sso", t("sso.title")]] : config.demo ? [] : [["security", t("security.title")]];
+    const sections = sso ? [["sso", t("sso.title")]] : shared ? [] : [["security", t("security.title")]];
+    if (config.demo && config.demo.static) sections.push(["sso", t("sso.title")]);
     sections.push(["language", t("language.title")], ["mail", t("mail.title")]);
-    // The demo reads no account, so it has nothing to load from S3.
+    // A demo with a server reads no account, so it has nothing to load from S3.
     if (state.me.admin) sections.push(["rules", t("rules.title")], ...(state.me.demo ? [] : [["backfill", t("backfill.title")]]), ["users", t("users.title")]);
     // Backups of the whole site (backups.js): administrators, where the
-    // module has them on, and in the demo turned off.
+    // module has them on, and in a demo.
     if (state.me.admin && (config.backup || config.demo) && window.SiteBackups) sections.push(["backups", window.SiteBackups.title(language)]);
     sections.push(["version", t("version.title")]);
     let current = sections.some(([key]) => key === section) ? section : sections[0][0];
@@ -1928,7 +1934,7 @@
           apiBase: config.apiBase || "/api",
           token: async () => (await currentSession()).getIdToken().getJwtToken(),
           lang: language,
-          demo: Boolean(config.demo),
+          demo: Boolean(shared),
           contents: config.backupContents || {},
         });
       } else if (current === "security") showSecurity(body);
